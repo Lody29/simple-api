@@ -1,36 +1,41 @@
-from flask import Flask, request, jsonify
+from fastapi import FastAPI , HTTPException, status
 import uuid
+from pydantic import BaseModel
 
 
+class ExpenseSchema(BaseModel):
+  name: str
+  dsc: str
+  budget_amount: float
+  month : str
+app = FastAPI()
 expenses = {}
-app = Flask(__name__)
-@app.route('/expenses', methods = ['POST'])
-def add_expense():
-                #storing expense in an id
-    data = request.json       
-    expense_id = str(uuid.uuid4())                     #requesting data from a server
-    expenses[expense_id] = {                      #accessing the data 1{expense} by 1{id} ie expenses{id{expense(obj)}} using the id thus
-        "name" :data["name"] ,
-        "dsc" : data["dsc"],
-        "budget_amount" : data["budget_amount"] ,
-        "month" : data["month"] ,
-    }
-    return jsonify({"message ":  "Expense added successfully"}),201 #not fully explained i dont get the number 201
 
-@app.route('/expenses' , methods = ['GET'])
+@app.post('/expenses', status_code=status.HTTP_201_CREATED)
+def add_expense(payload: ExpenseSchema):
+                #storing expense in an id
+    expense_id = str(uuid.uuid4())                     #requesting data from a server
+    expenses[expense_id] = payload.model_dump()
+    return {                      #accessing the data 1{expense} by 1{id} ie expenses{id{expense(obj)}} using the id thus
+        "message" :"Expense added successfully",
+        "id" : expense_id,
+        "data" : expenses[expense_id]
+    }
+    
+
+@app.get('/expenses' , status_code=status.HTTP_200_OK)
 def get_expense():
-   return jsonify(expenses)
-@app.route('/expenses/<expense_id>',methods = ['DELETE'])
-def delete_expense(expense_id):
+   return expenses
+@app.delete('/expenses/{expense_id}')
+def delete_expense(expense_id: str):
     if expense_id in expenses:
         del expenses[expense_id]
-        return jsonify({"message": "Expense was deleted successfully"}) ,200
+        return ({"message": "Expense was deleted successfully"}) 
     else:
-     return jsonify({"message" : "Expense was not found"}),404
-
-if __name__ == '__main__':
-    app.run(debug=True)
-
+      raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail = "Expense was not found"
+      )
 
 
 
